@@ -4,7 +4,7 @@
    Every command returns a JSON string (custom serializer below).
    ===================================================================== */
 
-var __AI_BRIDGE_VERSION = "0.3.0";
+var __AI_BRIDGE_VERSION = "0.3.1";
 
 /* ------------------------------ tiny JSON ------------------------------ */
 

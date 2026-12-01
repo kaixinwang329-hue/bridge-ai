@@ -13,7 +13,7 @@ import { Bridge } from './bridge.mjs';
 import * as ops from './ops.mjs';
 import { voiceCommand } from './voice.mjs';
 
-const USAGE = `ai-codex-bridge ${process.env.npm_package_version || '0.3.0'}
+const USAGE = `ai-codex-bridge ${process.env.npm_package_version || '0.3.1'}
 
 Usage:
   ai status

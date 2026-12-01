@@ -11,9 +11,32 @@ function lit(value) {
     .replace(/\u2029/g, '\\u2029');
 }
 
+/** Versioned $.global cache key: bump when lib.jsx changes so a running
+ *  Illustrator re-bootstraps instead of using a stale cached library. */
+const JSX_VERSION = '0.3.1';
+const CACHE_KEY = '__aiBridge_' + JSX_VERSION.replace(/\./g, '_');
+
+function dispatchBody(cmd, params) {
+  return 'try{ return b.dispatch(' + JSON.stringify(cmd) + ', ' + lit(params) + '); }catch(e){ return b.err(e); }';
+}
+
+/** Tiny program used once the library is cached in Illustrator's persistent
+ *  $.global (saves re-parsing ~51 KB of ExtendScript on every call). */
+function cachedScript(cmd, params) {
+  return '(function(){var b=$.global.' + CACHE_KEY + '; if(!b){ return \'{"error":"__cache_miss__"}\'; } '
+    + dispatchBody(cmd, params) + ' })()';
+}
+
+/** Full program that defines the library, caches it in $.global, then dispatches. */
+function bootstrapScript(cmd, params) {
+  return '(function(){var b=$.global.' + CACHE_KEY + '; if(!b){ b=$.global.' + CACHE_KEY
+    + '=(function(){\n' + LIB + '\nreturn {version:' + JSON.stringify(JSX_VERSION) + ', dispatch:__dispatch, err:__err};})(); } '
+    + dispatchBody(cmd, params) + ' })()';
+}
+
 /** Build one self-contained ExtendScript program (ES3) for a command. */
 export function buildScript(cmd, params = {}) {
-  return `(function(){\n${LIB}\nreturn (function(){ try { return __dispatch(${JSON.stringify(cmd)}, ${lit(params)}); } catch(e){ return __err(e); } })();\n})()`;
+  return bootstrapScript(cmd, params);
 }
 
 /** Resolve a filesystem path the way Codex/the CLI expects (relative to cwd). */
@@ -51,8 +74,19 @@ export function absolutizeScene(scene) {
   return s;
 }
 
+let libCached = false;
+
 export async function run(bridge, cmd, params = {}, timeoutMs) {
-  const raw = await bridge.evalJsx(buildScript(cmd, params), timeoutMs);
+  let raw = await bridge.evalJsx(
+    libCached ? cachedScript(cmd, params) : bootstrapScript(cmd, params),
+    timeoutMs,
+  );
+  if (raw.indexOf('__cache_miss__') >= 0) {
+    // Illustrator was restarted (or cache never populated): re-bootstrap once.
+    libCached = false;
+    raw = await bridge.evalJsx(bootstrapScript(cmd, params), timeoutMs);
+  }
+  libCached = true;
   let data;
   try {
     data = JSON.parse(raw);

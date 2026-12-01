@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WORKER = path.join(HERE, 'worker.ps1');
 
-function findPwsh() {
+export function findPwsh() {
   const explicit = process.env.AI_BRIDGE_PWSH;
   if (explicit && (explicit.includes('\\') ? fs.existsSync(explicit) : true)) return explicit;
   const candidates = [

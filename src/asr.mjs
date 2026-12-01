@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, resolvePath } from './ops.mjs';
+import { findPwsh } from './bridge.mjs';
 
 const WINDOWS_ASR = path.join(ROOT, 'src', 'asr-windows.ps1');
 
@@ -45,7 +46,7 @@ function parseJsonOutput(text) {
 }
 
 function runWindowsAsr(file, language, timeoutMs) {
-  const pwsh = process.env.AI_BRIDGE_PWSH || 'pwsh';
+  const pwsh = findPwsh();
   const r = spawnSync(pwsh, [
     '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
     '-File', WINDOWS_ASR, '-Path', file, '-Language', language,

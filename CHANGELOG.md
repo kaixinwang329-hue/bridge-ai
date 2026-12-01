@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1
+
+### 性能优化
+
+- MCP 长驻进程不再每条命令都重发 ~51 KB 的 `lib.jsx`：首次调用把脚本库缓存进 Illustrator 的 `$.global`（版本化键 `__aiBridge_0_3_1`），后续命令只发 ~150 字节的分派语句，消除每次调用重新解析整份 ExtendScript 的开销。
+- Illustrator 重启后自动回退：缓存未命中（`__cache_miss__`）时自动重新引导一次并重建缓存，无需手动处理。
+- `src/asr.mjs` 复用 `bridge.mjs` 的 `findPwsh()` 定位 PowerShell 7（原硬编码 `pwsh`，与 worker 实际使用的 pwsh.exe 路径可能不一致）。
+
+### 其它
+
+- 版本号同步到 0.3.1（`package.json` / `mcp-server.mjs` / `cli.mjs` / `lib.jsx`）。
+- 缓存键随版本变化：升级 `lib.jsx` 后 bump `JSX_VERSION` 即可让已运行的 Illustrator 自动重新引导，避免用旧脚本库。
+
 ## 0.3.0
 
 ### 新增：中文语音指令

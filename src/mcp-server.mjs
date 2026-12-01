@@ -17,7 +17,7 @@ import {
 } from './ops.mjs';
 import { voiceCommand } from './voice.mjs';
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const bridge = new Bridge();
 
 const sceneSchema = {

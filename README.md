@@ -4,6 +4,7 @@
 
 - 通信链路：Codex ⇄ `src/mcp-server.mjs`（MCP stdio）⇄ `src/worker.ps1`（常驻 PowerShell COM）⇄ Illustrator 2022
 - 绘图/改图的全部逻辑都在 `src/jsx/lib.jsx`（ExtendScript，ES3）里，由 Node 组装后交给 COM 执行
+- MCP 长驻进程会把脚本库缓存进 Illustrator 的 `$.global`（v0.3.1 起），首条命令之后只发送 ~150 字节的分派语句，不再重复解析 ~51 KB 脚本
 - 坐标统一为 **左上角原点、y 向下**，和网页/Canvas 一致；内部自动转换成 Illustrator 的左下角坐标系
 
 ## 快速开始
