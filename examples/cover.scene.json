@@ -1,0 +1,9 @@
+{
+  "canvas": { "width": 1200, "height": 800, "unit": "px", "background": "#0b1f33" },
+  "elements": [
+    { "type": "image", "path": "output/poster.png", "x": 0, "y": 0, "width": 1200, "height": 800, "fit": "cover" },
+    { "type": "rect", "x": 0, "y": 500, "width": 1200, "height": 300, "fill": "#0b1f33", "opacity": 82 },
+    { "type": "text", "text": "AI 造图", "x": 80, "y": 560, "size": 84, "font": "MicrosoftYaHei-Bold", "color": "#ffffff" },
+    { "type": "text", "text": "Codex × Illustrator 2022 · 无需打开软件", "x": 84, "y": 680, "size": 32, "font": "MicrosoftYaHei", "color": "#ffd166" }
+  ]
+}

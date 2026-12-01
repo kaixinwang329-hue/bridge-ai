@@ -1,0 +1,21 @@
+{
+  "name": "ai-codex-bridge",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Codex <-> Adobe Illustrator 2022 bridge: draw, place, trace, recolor, crop and export artwork without touching Illustrator's UI.",
+  "bin": {
+    "ai": "src/cli.mjs"
+  },
+  "scripts": {
+    "mcp": "node src/mcp-server.mjs",
+    "status": "node src/cli.mjs status",
+    "demo": "node src/cli.mjs draw examples/poster.scene.json --out output/demo-poster.png --scale 1",
+    "test:mcp": "node scripts/test-mcp.mjs",
+    "package": "pwsh -NoProfile -File scripts/package.ps1"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

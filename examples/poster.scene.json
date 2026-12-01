@@ -1,0 +1,139 @@
+{
+  "canvas": {
+    "width": 1080,
+    "height": 1080,
+    "unit": "px",
+    "background": "#0b1020"
+  },
+  "elements": [
+    {
+      "type": "rect",
+      "x": 70,
+      "y": 70,
+      "width": 940,
+      "height": 940,
+      "radius": 48,
+      "fill": {
+        "type": "linear",
+        "angle": 45,
+        "stops": [
+          { "offset": 0, "color": "#ff5f6d" },
+          { "offset": 100, "color": "#2b32b2" }
+        ]
+      },
+      "stroke": "#ffffff",
+      "strokeWidth": 2,
+      "opacity": 100
+    },
+    {
+      "type": "ellipse",
+      "x": 520,
+      "y": 160,
+      "width": 700,
+      "height": 700,
+      "fill": "#ffe66d",
+      "opacity": 22,
+      "blendMode": "screen"
+    },
+    {
+      "type": "star",
+      "cx": 820,
+      "cy": 300,
+      "points": 5,
+      "outer": 120,
+      "inner": 48,
+      "rotation": 12,
+      "fill": "#ffffff",
+      "opacity": 90
+    },
+    {
+      "type": "star",
+      "cx": 230,
+      "cy": 840,
+      "points": 6,
+      "outer": 70,
+      "inner": 26,
+      "fill": "#ffe66d",
+      "opacity": 85
+    },
+    {
+      "type": "ellipse",
+      "x": 150,
+      "y": 240,
+      "width": 34,
+      "height": 34,
+      "fill": "#ffffff"
+    },
+    {
+      "type": "ellipse",
+      "x": 210,
+      "y": 240,
+      "width": 34,
+      "height": 34,
+      "fill": "#ffe66d"
+    },
+    {
+      "type": "ellipse",
+      "x": 270,
+      "y": 240,
+      "width": 34,
+      "height": 34,
+      "fill": "#7cf5c8"
+    },
+    {
+      "type": "text",
+      "text": "AI 造图",
+      "x": 150,
+      "y": 430,
+      "size": 132,
+      "font": "MicrosoftYaHei-Bold",
+      "color": "#ffffff",
+      "align": "left",
+      "letterSpacing": 0.02
+    },
+    {
+      "type": "text",
+      "text": "Codex  ×  Illustrator 2022",
+      "x": 156,
+      "y": 610,
+      "size": 36,
+      "font": "MicrosoftYaHei",
+      "color": "#dfe6ff",
+      "align": "left",
+      "letterSpacing": 0.08
+    },
+    {
+      "type": "line",
+      "x1": 156,
+      "y1": 700,
+      "x2": 620,
+      "y2": 700,
+      "stroke": "#ffffff",
+      "strokeWidth": 3,
+      "opacity": 60
+    },
+    {
+      "type": "text",
+      "text": "无需打开软件 · 直接生成矢量稿",
+      "x": 156,
+      "y": 740,
+      "size": 30,
+      "font": "MicrosoftYaHei",
+      "color": "#ffffff",
+      "align": "left",
+      "opacity": 80
+    },
+    {
+      "type": "text",
+      "text": "BRIDGE / V0.1",
+      "x": 156,
+      "y": 930,
+      "size": 22,
+      "font": "ArialMT",
+      "color": "#ffffff",
+      "align": "left",
+      "letterSpacing": 0.2,
+      "opacity": 55
+    }
+  ]
+}
