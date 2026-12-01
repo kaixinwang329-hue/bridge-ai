@@ -1,14 +1,14 @@
-# Build a portable zip for ai-codex-bridge.
+# Build a portable zip for bridge-ai.
 # Usage: pwsh -NoProfile -File scripts\package.ps1
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $pkg = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
 $version = [string]$pkg.version
-$name = "ai-codex-bridge-v$version"
+$name = "bridge-ai-v$version"
 $dist = Join-Path $root 'dist'
 $stage = Join-Path $dist "stage-$version"
-$appDir = Join-Path $stage 'ai-codex-bridge'
+$appDir = Join-Path $stage 'bridge-ai'
 $zip = Join-Path $dist "$name.zip"
 
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
@@ -25,6 +25,14 @@ foreach ($f in $files) {
 foreach ($d in @('src', 'scripts', 'examples')) {
   $src = Join-Path $root $d
   if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $appDir -Recurse }
+}
+
+# Ship the Codex skill next to the app so install-codex.ps1 can register it.
+$skillSrc = Join-Path $root 'codex-skill\bridge-ai'
+$skillDst = Join-Path $appDir 'codex-skill\bridge-ai'
+if (Test-Path -LiteralPath (Join-Path $skillSrc 'SKILL.md')) {
+  New-Item -ItemType Directory -Path $skillDst -Force | Out-Null
+  Copy-Item -Path (Join-Path $skillSrc '*') -Destination $skillDst -Recurse -Force
 }
 
 # Keep an empty output directory in the package, but never ship test artifacts.

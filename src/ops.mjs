@@ -13,7 +13,7 @@ function lit(value) {
 
 /** Versioned $.global cache key: bump when lib.jsx changes so a running
  *  Illustrator re-bootstraps instead of using a stale cached library. */
-const JSX_VERSION = '0.3.1';
+const JSX_VERSION = '0.3.2';
 const CACHE_KEY = '__aiBridge_' + JSX_VERSION.replace(/\./g, '_');
 
 function dispatchBody(cmd, params) {
@@ -264,6 +264,8 @@ export async function duplicateItem(bridge, params = {}) {
     index: params.index,
     dx: params.dx,
     dy: params.dy,
+    newName: params.newName,
+    unit: params.unit,
   }, params.timeout);
 }
 

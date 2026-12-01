@@ -8,7 +8,7 @@ if exist "%BRIDGE%node.exe" (
 )
 "%NODE%" --version >nul 2>&1
 if errorlevel 1 (
-  echo [ai-codex-bridge] Node.js not found. Install Node.js 18+ from https://nodejs.org/ 1>&2
+  echo [bridge-ai] Node.js not found. Install Node.js 18+ from https://nodejs.org/ 1>&2
   exit /b 1
 )
 "%NODE%" "%BRIDGE%src\cli.mjs" %*

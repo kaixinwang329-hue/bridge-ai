@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ai-codex-bridge CLI.
+ * bridge-ai CLI.
  *
  *   ai status
  *   ai draw examples/poster.json --out output/poster.png --scale 2
@@ -13,12 +13,12 @@ import { Bridge } from './bridge.mjs';
 import * as ops from './ops.mjs';
 import { voiceCommand } from './voice.mjs';
 
-const USAGE = `ai-codex-bridge ${process.env.npm_package_version || '0.3.1'}
+const USAGE = `bridge-ai ${process.env.npm_package_version || '0.3.2'}
 
 Usage:
   ai status
   ai new --width 1080 --height 1080 [--unit px] [--background "#101820"] [--colorSpace rgb]
-  ai draw <scene.json|inline-json> [--out output/x.png] [--scale 2] [--transparent]
+  ai draw <scene.json|inline-json> [--doc name] [--out output/x.png] [--scale 2] [--transparent] [--inline]
   ai place --image <path> [--x 0 --y 0 --width 800 --height 600] [--fit contain]
   ai trace --image <path> [--preset 高色 | --colors 6] [--palette "#111,#eee"] [--preserve "#fff"] [--preserveTolerance 12] [--out output/x.png]
   ai recolor --palette "#111,#eee" [--preserve "#ffffff"] [--preserveTolerance 12] [--target name] [--mode nearest] [--stroke]
@@ -29,9 +29,9 @@ Usage:
   ai select [--doc name] [--name item | --names "a,b" | --index 0] [--typename PathItem] [--deselect]
   ai modify [--doc name] [--name item | --index 0] [--newName x] [--visible true] [--locked false]
             [--fillColor "#f60"] [--strokeColor "#111"] [--strokeWeight 2] [--opacity 80]
-            [--blendMode multiply] [--x 0 --y 0 --width 100 --height 100 --rotate 15 --z 2] [--unit px]
+            [--blendMode multiply] [--x 0 --y 0 --width 100 --height 100 --rotate 15] [--z front|back|forward|backward] [--unit px]
   ai delete [--doc name] [--name item | --index 0]
-  ai duplicate [--doc name] [--name item | --index 0] [--dx 50 --dy 0]
+  ai duplicate [--doc name] [--name item | --index 0] [--dx 50 --dy 0] [--newName copy] [--unit px]
   ai transform [--doc name] [--name item | --index 0] [--rotate 15 --sx 1.2 --sy 1.2 --scale 1.2 --dx 50 --dy 0] [--unit px]
   ai layers [--doc name] [--mode full] [--name layer --newName new | --visible true | --locked false]
   ai group [--doc name] [--name item | --items "a,b,c"] [--groupName group1]
@@ -49,7 +49,7 @@ Usage:
              [--execute true] [--out output/x.png]
   ai voice --text "画一个红色的圆形" [--out output/x.png] [--execute true]
   ai jsx <file.jsx>
-  ai close [--doc name | --all] [--save | --saveOpt]
+  ai close [--doc name | --all] [--save | --saveOpt save|dontSave]
   ai quit [--force]
   ai help
 
@@ -129,15 +129,18 @@ async function main() {
         const scene = readScene(args._[0] || args.scene);
         result = await ops.draw(bridge, {
           scene,
+          doc: args.doc,
           out: args.out,
           scale: num(args.scale),
           transparent: !!args.transparent,
+          inline: !!args.inline,
         });
         break;
       }
       case 'place':
         result = await ops.placeImage(bridge, {
           image: args.image || args._[0],
+          doc: args.doc,
           x: num(args.x), y: num(args.y),
           width: num(args.width), height: num(args.height),
           fit: args.fit, opacity: num(args.opacity), blendMode: args.blendMode,
@@ -147,6 +150,7 @@ async function main() {
       case 'trace':
         result = await ops.traceImage(bridge, {
           image: args.image || args._[0],
+          doc: args.doc,
           preset: args.preset,
           colors: num(args.colors),
           palette: listArg(args.palette),
@@ -165,6 +169,7 @@ async function main() {
         break;
       case 'recolor':
         result = await ops.recolor(bridge, {
+          doc: args.doc,
           palette: listArg(args.palette),
           preserve: listArg(args.preserve),
           preserveTolerance: num(args.preserveTolerance),
@@ -175,6 +180,7 @@ async function main() {
         break;
       case 'crop':
         result = await ops.crop(bridge, {
+          doc: args.doc,
           x: num(args.x), y: num(args.y),
           width: num(args.width), height: num(args.height),
           to: args.to, unit: args.unit,
@@ -182,6 +188,7 @@ async function main() {
         break;
       case 'export':
         result = await ops.exportDoc(bridge, {
+          doc: args.doc,
           path: args.out || args.path,
           format: args.format,
           scale: num(args.scale),
@@ -195,13 +202,17 @@ async function main() {
         result = await ops.openFile(bridge, { path: args._[0] || args.path });
         break;
       case 'save':
-        result = await ops.saveDoc(bridge, { path: args.out || args.path });
+        result = await ops.saveDoc(bridge, { doc: args.doc, path: args.out || args.path });
         break;
       case 'jsx':
         result = await ops.runJsx(bridge, { file: args._[0] || args.file, code: args.code });
         break;
       case 'close':
-        result = await ops.closeDocs(bridge, { doc: args.doc, all: !!args.all });
+        result = await ops.closeDocs(bridge, {
+          doc: args.doc, all: !!args.all,
+          save: args.save === undefined ? undefined : !!args.save,
+          saveOpt: args.saveOpt,
+        });
         break;
       case 'quit':
         result = await ops.quit(bridge, { force: !!args.force });
@@ -220,7 +231,7 @@ async function main() {
           fillColor: args.fillColor || args.fill, strokeColor: args.strokeColor || args.stroke, strokeWeight: num(args.strokeWeight),
           opacity: num(args.opacity), blendMode: args.blendMode,
           x: num(args.x), y: num(args.y), width: num(args.width), height: num(args.height),
-          rotate: num(args.rotate), z: num(args.z), unit: args.unit,
+          rotate: num(args.rotate), z: args.z, unit: args.unit,
         });
         break;
       case 'delete':
@@ -230,6 +241,7 @@ async function main() {
         result = await ops.duplicateItem(bridge, {
           doc: args.doc, name: args.name, index: num(args.index),
           dx: num(args.dx), dy: num(args.dy),
+          newName: args.newName, unit: args.unit,
         });
         break;
       case 'transform':
@@ -258,17 +270,20 @@ async function main() {
         break;
       case 'pathfinder':
         result = await ops.pathfinder(bridge, {
+          doc: args.doc,
           operation: args.operation || args._[0], mode: args.mode, items: listArg(args.items),
         });
         break;
       case 'gradient':
         result = await ops.applyGradient(bridge, {
+          doc: args.doc,
           name: args.name, index: num(args.index),
           colors: listArg(args.colors || args.stops), type: args.type, angle: num(args.angle),
         });
         break;
       case 'mask':
         result = await ops.applyMask(bridge, {
+          doc: args.doc,
           name: args.name, index: num(args.index),
           x: num(args.x), y: num(args.y), width: num(args.width), height: num(args.height), unit: args.unit,
         });
@@ -286,6 +301,7 @@ async function main() {
       case 'voice':
         result = await voiceCommand(bridge, {
           audio: args.audio || args._[0],
+          audioBase64: args.audioBase64,
           text: args.text,
           format: args.format,
           provider: args.provider,
@@ -299,6 +315,7 @@ async function main() {
           width: num(args.width),
           height: num(args.height),
           scale: num(args.scale),
+          transparent: args.transparent === undefined ? undefined : !!args.transparent,
           timeoutMs: num(args.timeoutMs),
           asrTimeoutMs: num(args.asrTimeoutMs),
         });

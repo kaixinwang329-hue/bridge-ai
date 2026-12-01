@@ -23,6 +23,23 @@ if ($LASTEXITCODE -ne 0) { throw "codex mcp add failed with exit code $LASTEXITC
 Write-Host ''
 Write-Host 'Registered Codex MCP server "illustrator":' -ForegroundColor Green
 & codex mcp get illustrator
+
+# Install the bundled Codex skill so Codex knows how to drive the bridge.
+$skillSrc = Join-Path $root 'codex-skill\bridge-ai'
+if (Test-Path -LiteralPath (Join-Path $skillSrc 'SKILL.md')) {
+  $skillsRoot = Join-Path $env:USERPROFILE '.agents\skills'
+  $skillDst = Join-Path $skillsRoot 'bridge-ai'
+  New-Item -ItemType Directory -Path $skillsRoot -Force | Out-Null
+  if (Test-Path -LiteralPath $skillDst) { Remove-Item -LiteralPath $skillDst -Recurse -Force }
+  New-Item -ItemType Directory -Path $skillDst -Force | Out-Null
+  Copy-Item -LiteralPath (Join-Path $skillSrc '*') -Destination $skillDst -Recurse -Force
+  Write-Host ''
+  Write-Host "Installed Codex skill: $skillDst" -ForegroundColor Green
+} else {
+  Write-Host ''
+  Write-Host "Skill folder not found (skipped): $skillSrc" -ForegroundColor Yellow
+}
+
 Write-Host ''
 Write-Host 'Restart the Codex desktop app (or start a new Codex CLI session) to load the tools.' -ForegroundColor Yellow
 Write-Host 'Quick CLI check:  ai.cmd status'

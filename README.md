@@ -1,4 +1,4 @@
-# ai-codex-bridge — 让 Codex 直接操作 Illustrator 2022
+# bridge-ai — 让 Codex 直接操作 Illustrator 2022
 
 一个 **零依赖** 的本地桥：Codex 通过 MCP 工具调用 Adobe Illustrator 2022 的 COM 自动化接口，完成绘图、置入图片、图像描摹（矢量化）、改色、裁剪、导出，还支持 **中文语音指令**（说一句话就画图/改图）。整个过程 **不需要打开 Illustrator 界面**，也不需要装插件、Python 或第三方 npm 包。
 
@@ -338,7 +338,7 @@ PNG 默认透明背景；需要白底时在 scene 里给 `canvas.background`。
 ## 文件结构
 
 ```text
-ai-codex-bridge/
+bridge-ai/
   ai.cmd                     # CLI 入口（双击/命令行）
   CHANGELOG.md              # 版本变更记录
   LICENSE                   # MIT 许可证
@@ -364,13 +364,13 @@ ai-codex-bridge/
 
 ## 打包发布
 
-在仓库根目录执行，会生成带 `ai-codex-bridge/` 根目录的 zip、SHA256，并自动排除 `output/`、`dist/` 和测试产物：
+在仓库根目录执行，会生成带 `bridge-ai/` 根目录的 zip、SHA256，并自动排除 `output/`、`dist/` 和测试产物：
 
 ```powershell
 pwsh -NoProfile -File scripts\package.ps1
 ```
 
-输出位于 `dist/ai-codex-bridge-v<version>.zip`。把 zip 解压到任意目录后，进入解压出的 `ai-codex-bridge/` 运行 `install.ps1` 即可；移动目录后需要重新运行一次。
+输出位于 `dist/bridge-ai-v<version>.zip`。把 zip 解压到任意目录后，进入解压出的 `bridge-ai/` 运行 `install.ps1` 即可；移动目录后需要重新运行一次。
 
 ## 安全说明
 

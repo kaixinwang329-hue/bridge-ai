@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ai-codex-bridge - MCP stdio server for Adobe Illustrator 2022.
+ * bridge-ai - MCP stdio server for Adobe Illustrator 2022.
  *
  * Codex talks JSON-RPC over stdin/stdout; this process talks newline JSON to
  * worker.ps1, which owns the Illustrator COM automation object.
@@ -17,12 +17,12 @@ import {
 } from './ops.mjs';
 import { voiceCommand } from './voice.mjs';
 
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 const bridge = new Bridge();
 
 const sceneSchema = {
   type: 'object',
-  description: 'Drawing scene. canvas {width,height,unit,background}; elements[] top-left origin (y down). Element types: rect, ellipse, line, path, polygon, star, text, image.',
+  description: 'Drawing scene. canvas {width,height,unit,background} only when creating a new document; omit canvas to append to an existing doc (pass doc). elements[] top-left origin (y down). Element types: rect, ellipse, line, path, polygon, star, text, image.',
   properties: {
     canvas: {
       type: 'object',
@@ -36,7 +36,7 @@ const sceneSchema = {
     },
     elements: { type: 'array', items: { type: 'object' } },
   },
-  required: ['canvas', 'elements'],
+  required: ['elements'],
 };
 
 const tools = [
@@ -238,14 +238,14 @@ const tools = [
   },
   {
     name: 'ai_close',
-    description: 'Close one document by name, or all documents. save=true saves before closing; saveOpt (ai|pdf|svg|eps|png) saves to that format when closing.',
+    description: 'Close one document by name (doc) or all documents (all). save=true saves before closing; saveOpt=save|dontSave controls whether to save (default: do not save).',
     inputSchema: {
       type: 'object',
       properties: {
         doc: { type: 'string' },
         all: { type: 'boolean' },
-        save: { type: 'boolean' },
-        saveOpt: { type: 'string', enum: ['ai', 'pdf', 'svg', 'eps', 'png'] },
+        save: { type: 'boolean', description: 'Save before closing' },
+        saveOpt: { type: 'string', enum: ['save', 'dontSave'], description: 'Explicit save behavior; overrides save when set' },
       },
       additionalProperties: false,
     },
@@ -487,6 +487,7 @@ const tools = [
         out: { type: 'string', description: 'Export output path for draw/export commands' },
         width: { type: 'number' }, height: { type: 'number' },
         scale: { type: 'number', description: 'Export scale when the command says 导出' },
+        transparent: { type: 'boolean', description: 'Transparent background for draw/export commands' },
         asrTimeoutMs: { type: 'number' },
       },
       additionalProperties: false,
@@ -585,8 +586,8 @@ async function handleMessage(msg) {
     reply(id, {
       protocolVersion: params?.protocolVersion || '2024-11-05',
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: 'ai-codex-bridge', version: VERSION },
-      instructions: 'Adobe Illustrator 2022 automation. Use ai_draw for new artwork, ai_place_image/ai_trace_image for image editing, ai_export to produce a PNG. Use ai_open then ai_layers/ai_select/ai_modify/ai_transform/ai_gradient/ai_mask/ai_text_style/ai_pathfinder/ai_effect to edit existing artwork. ai_voice transcribes a spoken Chinese command (or takes text) and draws/edits automatically. Coordinates are top-left, y-down. Do not open Illustrator manually.',
+      serverInfo: { name: 'bridge-ai', version: VERSION },
+      instructions: 'Adobe Illustrator 2022 automation. Use ai_draw for new artwork, ai_place_image/ai_trace_image for image editing, ai_export to produce a PNG. Use ai_open then ai_layers/ai_select/ai_modify/ai_transform/ai_gradient/ai_mask/ai_text_style/ai_pathfinder/ai_effect to edit existing artwork. To append to an existing document pass {doc, scene:{elements}} with no canvas. ai_voice transcribes a spoken Chinese command (or takes text) and draws/edits automatically; for precise edits prefer ai_select + ai_modify. Coordinates are top-left, y-down. Do not open Illustrator manually.',
     });
     return;
   }
@@ -645,4 +646,4 @@ process.on('unhandledRejection', (err) => {
   console.error('[mcp] unhandled rejection:', err?.message || err);
 });
 
-console.error(`[ai-codex-bridge] MCP server v${VERSION} ready; root=${ROOT}`);
+console.error(`[bridge-ai] MCP server v${VERSION} ready; root=${ROOT}`);

@@ -1,10 +1,10 @@
 /* =====================================================================
-   ai-codex-bridge  -  ExtendScript library for Adobe Illustrator 2022
+   bridge-ai  -  ExtendScript library for Adobe Illustrator 2022
    Runs INSIDE Illustrator via app.DoJavaScript().  ES3 only.
    Every command returns a JSON string (custom serializer below).
    ===================================================================== */
 
-var __AI_BRIDGE_VERSION = "0.3.1";
+var __AI_BRIDGE_VERSION = "0.3.2";
 
 /* ------------------------------ tiny JSON ------------------------------ */
 
@@ -83,7 +83,7 @@ function __pt(v, unit) {
 }
 
 function __isNone(v) {
-  return v === null || v === false || (typeof v === "string" && v.toLowerCase() === "none");
+  return v === undefined || v === null || v === false || (typeof v === "string" && v.toLowerCase() === "none");
 }
 
 function __getDoc(p) {
@@ -1021,7 +1021,9 @@ function __open(p) {
 
 function __close(p) {
   var names = [];
-  var saveOpt = String(p.save || "").toLowerCase() === "save" ? SaveOptions.SAVECHANGES : SaveOptions.DONOTSAVECHANGES;
+  var rawSave = (p.saveOpt !== undefined && p.saveOpt !== null) ? p.saveOpt : p.save;
+  var sSave = String(rawSave).toLowerCase();
+  var saveOpt = (rawSave === true || sSave === "save" || sSave === "true") ? SaveOptions.SAVECHANGES : SaveOptions.DONOTSAVECHANGES;
   if (p.all) {
     for (var i = app.documents.length - 1; i >= 0; i--) {
       names.push(app.documents[i].name);
@@ -1171,6 +1173,8 @@ function __modify(p) {
     try {
       if (z === "front") it.zOrder(ZOrderMethod.BRINGTOFRONT);
       else if (z === "back") it.zOrder(ZOrderMethod.SENDTOBACK);
+      else if (z === "forward") it.zOrder(ZOrderMethod.BRINGFORWARD);
+      else if (z === "backward") it.zOrder(ZOrderMethod.SENDBACKWARD);
     } catch (eZ) {}
   }
   return __j({ ok: true, modified: true });

@@ -142,38 +142,92 @@ async function inventory(bridge, doc) {
   return (res && res.items) || [];
 }
 
+function itemLabel(it) {
+  const nm = it && it.name ? String(it.name) : '';
+  return `${nm || '(未命名)'}#${it.index}`;
+}
+
+function inventoryHint(items) {
+  const names = [];
+  for (const it of items) {
+    const nm = String(it.name || '');
+    if (nm && nm !== '__background' && names.indexOf(nm) < 0) names.push(nm);
+  }
+  const types = [];
+  for (const it of items) {
+    const ty = String(it.typename || '');
+    if (ty && types.indexOf(ty) < 0) types.push(ty);
+  }
+  const parts = [];
+  if (names.length) parts.push('名称: ' + names.slice(0, 15).join('、'));
+  if (types.length) parts.push('类型: ' + types.join('、'));
+  return parts.length ? '（文档对象 ' + items.length + ' 个；' + parts.join('；') + '）' : '（文档里没有对象）';
+}
+
+/**
+ * Resolve which artwork items a spoken phrase refers to.
+ * Deliberately conservative: never silently selects everything. Ambiguous
+ * matches throw so a misheard word cannot recolor/delete the whole document.
+ * Batch selection requires an explicit 全部/所有/每个.
+ */
 function matchIndices(items, s) {
   const t = norm(s);
-  const has = (arr, pred) => arr.filter(pred);
-  let picks = [];
-  if (t.includes('背景')) picks = has(items, (i) => i.name === '__background');
-  if (!picks.length && (t.includes('标题') || t.includes('文字') || t.includes('文本'))) {
-    picks = has(items, (i) => i.typename === 'TextFrame' || String(i.name).includes('标题'));
+  const has = (pred) => items.filter(pred);
+  if (!items.length) throw new Error('当前文档没有可编辑对象');
+
+  const explicitAll = /(全部|所有|全都|每个|每一个)/.test(t);
+
+  // "第 N 个" (1-based, document paint order).
+  const nth = t.match(/第([0-9零一二两三四五六七八九十百]+)个/);
+  if (nth) {
+    const n = firstNumber(nth[1]);
+    if (n !== null) {
+      if (n < 1 || n > items.length) throw new Error(`第 ${n} 个对象不存在，文档里共有 ${items.length} 个对象`);
+      return [items[n - 1]];
+    }
   }
-  if (!picks.length && (t.includes('五角星') || t.includes('星星') || t.includes('星形'))) {
-    picks = has(items, (i) => String(i.name).includes('星'));
+
+  // Exact item name, longest first so "红色圆形" wins over "圆形".
+  const names = items
+    .map((i) => String(i.name || ''))
+    .filter((nm) => nm && nm !== '__background')
+    .sort((a, b) => b.length - a.length);
+  for (const nm of names) {
+    if (!t.includes(norm(nm))) continue;
+    const hits = has((i) => String(i.name) === nm);
+    if (!hits.length) continue;
+    if (hits.length === 1 || explicitAll) return hits;
+    throw new Error(`「${nm}」有 ${hits.length} 个同名对象，请说“第几个”或“全部 ${nm}”：${hits.map(itemLabel).join('、')}`);
   }
-  if (!picks.length && (t.includes('圆形') || t.includes('椭圆') || t.includes('圆圈'))) {
-    picks = has(items, (i) => String(i.name).includes('圆') || String(i.name).includes('椭圆'));
+
+  if (t.includes('背景')) {
+    const bg = has((i) => i.name === '__background');
+    if (bg.length) return bg;
+    throw new Error('文档里没有背景对象' + inventoryHint(items));
   }
-  if (!picks.length && (t.includes('矩形') || t.includes('方形') || t.includes('长方'))) {
-    picks = has(items, (i) => String(i.name).includes('矩形') || String(i.name).includes('方'));
+
+  const groups = [];
+  if (/(五角星|星星|星形)/.test(t)) groups.push({ label: '星形', test: (i) => String(i.name).includes('星') });
+  if (/(圆形|椭圆|圆圈|圆)/.test(t)) groups.push({ label: '圆形', test: (i) => /圆|椭圆/.test(String(i.name)) });
+  if (/(矩形|方形|长方)/.test(t)) groups.push({ label: '矩形', test: (i) => /矩形|方/.test(String(i.name)) });
+  if (/(三角形|三角)/.test(t)) groups.push({ label: '三角形', test: (i) => String(i.name).includes('三角') });
+  if (/(直线|线条|线)/.test(t)) groups.push({ label: '线条', test: (i) => String(i.name).includes('线') });
+  if (/(多边形)/.test(t)) groups.push({ label: '多边形', test: (i) => String(i.name).includes('多边形') });
+  if (/(文字|文本|标题|字号|字体)/.test(t)) groups.push({ label: '文字', test: (i) => i.typename === 'TextFrame' });
+
+  for (const g of groups) {
+    const hits = has(g.test);
+    if (!hits.length) continue;
+    if (hits.length === 1 || explicitAll) return hits;
+    throw new Error(`匹配到 ${hits.length} 个${g.label}对象，请说得更具体（加“第几个”或“全部”）：${hits.map(itemLabel).join('、')}`);
   }
-  if (!picks.length && t.includes('三角形')) picks = has(items, (i) => String(i.name).includes('三角'));
-  if (!picks.length && (t.includes('直线') || t.includes('线条'))) picks = has(items, (i) => String(i.name).includes('线'));
-  if (!picks.length && (t.includes('全部') || t.includes('所有'))) {
-    picks = has(items, (i) => i.name !== '__background');
+
+  if (explicitAll) {
+    const all = has((i) => i.name !== '__background');
+    if (all.length) return all;
   }
-  if (!picks.length) {
-    // default: non-background, non-text shapes
-    picks = has(items, (i) => i.name !== '__background' && i.typename !== 'TextFrame');
-  }
-  if (!picks.length) {
-    // fallback: background first
-    picks = has(items, (i) => i.name === '__background');
-  }
-  if (!picks.length) picks = has(items, () => true);
-  return picks;
+
+  throw new Error('没有匹配到要操作的对象' + inventoryHint(items) + '。可说对象名称、类型，或“第1个”');
 }
 
 /* --------------------------- intents --------------------------- */
@@ -212,12 +266,31 @@ function buildShapeElement(type, text, W, H, color) {
 }
 
 async function doDraw(bridge, text, opts) {
-  const W = (firstDims(text) && firstDims(text)[0]) || opts.width || 800;
-  const H = (firstDims(text) && firstDims(text)[1]) || opts.height || 600;
+  const dims = firstDims(text);
+  let W = (dims && dims[0]) || opts.width || 800;
+  let H = (dims && dims[1]) || opts.height || 600;
   const color = pickColor(norm(text));
   const shape = pickShape(norm(text));
   const content = pickTextContent(text);
-  const background = norm(text).includes('背景') ? (color ? color.hex : '#ffffff') : '#ffffff';
+  const background = /透明/.test(norm(text))
+    ? 'none'
+    : (norm(text).includes('背景') ? (color ? color.hex : '#ffffff') : '#ffffff');
+
+  // Append mode: when a document name/index is given, draw into it and use its
+  // real artboard size instead of creating a new document.
+  let docName = null;
+  if (opts.doc !== undefined && opts.doc !== null && opts.doc !== '') {
+    const st = await ops.getStatus(bridge);
+    if (!st || !st.running) throw new Error('Illustrator 未运行，无法追加到已有文档');
+    const docs = st.documents || [];
+    const target = typeof opts.doc === 'number' ? docs[opts.doc] : docs.find((d) => String(d.name) === String(opts.doc));
+    if (!target) {
+      throw new Error(`找不到文档「${opts.doc}」。已打开：${docs.map((d) => d.name).join('、') || '(无)'}`);
+    }
+    docName = target.name;
+    if (target.width) W = target.width;
+    if (target.height) H = target.height;
+  }
 
   const elements = [];
   if (shape) elements.push(buildShapeElement(shape, text, W, H, color));
@@ -231,11 +304,19 @@ async function doDraw(bridge, text, opts) {
     // no shape/word recognized → draw a colored shape anyway
     elements.push(buildShapeElement('ellipse', text, W, H, color));
   }
-  const scene = { canvas: { width: W, height: H, background }, elements };
-  const res = await ops.draw(bridge, { scene, out: opts.out || ops.defaultOutput('voice', 'png') });
+  const scene = docName ? { elements } : { canvas: { width: W, height: H, background }, elements };
+  const res = await ops.draw(bridge, {
+    scene,
+    doc: docName,
+    out: opts.out || ops.defaultOutput('voice', 'png'),
+    scale: opts.scale,
+    transparent: opts.transparent,
+  });
   return {
-    intent: { canvas: [W, H], background, elements: elements.length },
-    message: `已在 ${W}×${H} 画布上绘制 ${elements.length} 个元素`,
+    intent: { canvas: [W, H], background: docName ? undefined : background, doc: docName, elements: elements.length },
+    message: docName
+      ? `已在文档「${docName}」上追加 ${elements.length} 个元素`
+      : `已在 ${W}×${H} 画布上绘制 ${elements.length} 个元素`,
     result: res,
   };
 }
@@ -243,15 +324,24 @@ async function doDraw(bridge, text, opts) {
 async function doNewDoc(bridge, text, opts) {
   const dims = firstDims(text) || [opts.width || 800, opts.height || 600];
   const background = pickColor(norm(text));
-  const res = await ops.newDocument(bridge, { width: dims[0], height: dims[1], background: background ? background.hex : undefined });
-  return { intent: { canvas: dims }, message: `已新建 ${dims[0]}×${dims[1]} 文档`, result: res };
+  const transparent = opts.transparent === true || /(透明)/.test(norm(text));
+  const res = await ops.newDocument(bridge, {
+    width: dims[0],
+    height: dims[1],
+    background: transparent ? 'none' : (background ? background.hex : undefined),
+  });
+  return {
+    intent: { canvas: dims, transparent },
+    message: `已新建 ${dims[0]}×${dims[1]} ${transparent ? '透明' : ''}文档`.replace('  ', ' '),
+    result: res,
+  };
 }
 
 async function doExport(bridge, text, opts) {
   const pct = firstPercent(text);
   const scale = pct !== null ? Math.round(pct) : (opts.scale || 1);
   const target = opts.out || ops.defaultOutput('voice-export', 'png');
-  const res = await ops.exportDoc(bridge, { path: target, scale });
+  const res = await ops.exportDoc(bridge, { doc: opts.doc, path: target, scale, transparent: opts.transparent });
   return { intent: { scale, path: target }, message: `已导出到 ${target}`, result: res };
 }
 
@@ -271,8 +361,7 @@ async function doRecolor(bridge, text, opts) {
 
 async function doTextStyle(bridge, text, opts) {
   const items = await inventory(bridge, opts.doc);
-  let picks = matchIndices(items, text).filter((i) => i.typename === 'TextFrame');
-  if (!picks.length) picks = items.filter((i) => i.typename === 'TextFrame');
+  const picks = matchIndices(items, text).filter((i) => i.typename === 'TextFrame');
   if (!picks.length) throw new Error('文档里没有文字对象');
   const content = pickTextContent(text);
   const size = firstNumber(text);

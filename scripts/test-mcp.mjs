@@ -55,7 +55,7 @@ try {
   const init = await rpc('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'ai-codex-bridge-smoke', version: '1.0.0' },
+    clientInfo: { name: 'bridge-ai-smoke', version: '1.0.0' },
   });
   console.log('initialize:', JSON.stringify(init));
   if (!init || !init.serverInfo || init.serverInfo.version !== VERSION) {
@@ -88,7 +88,15 @@ try {
     throw new Error(`ai_draw failed: ${JSON.stringify(draw)}`);
   }
 
-  const quit = await tool('ai_quit', { force: true });
+  const docName = draw.document && draw.document.name;
+  if (docName) {
+    const closed = textOf(await tool('ai_close', { doc: docName, save: false }));
+    console.log('close:', JSON.stringify(closed));
+  }
+
+  // Never force-quit: if Illustrator was already running for the user, this
+  // just detaches and leaves their documents untouched.
+  const quit = await tool('ai_quit', {});
   console.log('quit:', JSON.stringify(quit));
   child.stdin.end();
   setTimeout(() => process.exit(0), 1500);

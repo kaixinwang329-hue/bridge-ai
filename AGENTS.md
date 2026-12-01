@@ -1,4 +1,4 @@
-# AGENTS.md — ai-codex-bridge
+# AGENTS.md — bridge-ai
 
 本仓库是一个 **MCP 工具服务**，让 Codex 通过 `ai_*` 工具直接操作 Adobe Illustrator 2022。
 在这里工作时，优先把它当成“可调用的本地能力”，而不是要改的普通 Node 项目。
