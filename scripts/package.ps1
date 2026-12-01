@@ -32,7 +32,9 @@ $skillSrc = Join-Path $root 'codex-skill\bridge-ai'
 $skillDst = Join-Path $appDir 'codex-skill\bridge-ai'
 if (Test-Path -LiteralPath (Join-Path $skillSrc 'SKILL.md')) {
   New-Item -ItemType Directory -Path $skillDst -Force | Out-Null
-  Copy-Item -Path (Join-Path $skillSrc '*') -Destination $skillDst -Recurse -Force
+  Get-ChildItem -LiteralPath $skillSrc -Force | Copy-Item -Destination $skillDst -Recurse -Force
+} else {
+  throw "Missing skill source: $skillSrc\SKILL.md"
 }
 
 # Keep an empty output directory in the package, but never ship test artifacts.

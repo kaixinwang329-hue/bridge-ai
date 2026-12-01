@@ -82,6 +82,19 @@ function __pt(v, unit) {
   return n; /* px and pt are 1:1 at 72 dpi */
 }
 
+/* Ruler unit of an existing document, so append operations use its scale. */
+function __docUnit(doc) {
+  var u = null;
+  try { u = doc.rulerUnits; } catch (e) { return "px"; }
+  try {
+    if (u === RulerUnits.Millimeters) return "mm";
+    if (u === RulerUnits.Centimeters) return "cm";
+    if (u === RulerUnits.Inches) return "in";
+    if (u === RulerUnits.Points) return "pt";
+  } catch (e2) {}
+  return "px";
+}
+
 function __isNone(v) {
   return v === undefined || v === null || v === false || (typeof v === "string" && v.toLowerCase() === "none");
 }
@@ -726,19 +739,22 @@ function __newDoc(p) {
 function __draw(p) {
   var scene = p.scene || p;
   var canvas = scene.canvas || {};
-  var unit = canvas.unit || p.unit || "px";
+  var unit = canvas.unit || p.unit || null;
   var W, H, doc;
 
   if (p.doc !== undefined && p.doc !== null && p.doc !== "") {
     doc = __getDoc(p);
+    if (!unit) unit = __docUnit(doc);
     W = doc.width;
     H = doc.height;
   } else if (canvas.width !== undefined && canvas.height !== undefined) {
+    if (!unit) unit = "px";
     W = __pt(canvas.width, unit);
     H = __pt(canvas.height, unit);
     doc = __createDoc(W, H, canvas.colorSpace, canvas.background);
   } else {
     doc = __getDoc(p);
+    if (!unit) unit = __docUnit(doc);
     W = doc.width;
     H = doc.height;
   }
@@ -780,7 +796,7 @@ function __place(p) {
         __pt(p.canvas && p.canvas.height || 600, p.unit),
         null, null));
   var W = doc.width, H = doc.height;
-  var unit = p.unit || "px";
+  var unit = p.unit || __docUnit(doc);
   var pi = __placeImage(doc, p, W, H, unit);
   var info = {
     ok: true,
@@ -1406,7 +1422,10 @@ function __textStyle(p) {
     try { ca.fillColor = __color(p.fillColor); } catch (eC) {}
   }
   if (p.strokeColor !== undefined && p.strokeColor !== null && !__isNone(p.strokeColor)) {
-    try { ca.strokeColor = __color(p.strokeColor); ca.strokeWeight = __pt(p.strokeWeight, p.unit); } catch (eS2) {}
+    try { ca.strokeColor = __color(p.strokeColor); } catch (eS2) {}
+  }
+  if (p.strokeWeight !== undefined && p.strokeWeight !== null) {
+    try { ca.strokeWeight = __pt(p.strokeWeight, p.unit); } catch (eS3) {}
   }
   if (p.leading !== undefined) {
     try { ca.autoLeading = false; ca.leading = __pt(p.leading, p.unit); } catch (eL) {}

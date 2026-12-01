@@ -152,7 +152,22 @@ export async function placeImage(bridge, params = {}) {
   const p = { ...params };
   p.image = resolvePath(params.image || params.path);
   delete p.path;
-  return run(bridge, 'place', p, params.timeout);
+  delete p.out;
+  delete p.export;
+  delete p.inline;
+  const res = await run(bridge, 'place', p, params.timeout);
+  if (params.export || params.out) {
+    const target = resolvePath(params.export?.path || params.out || defaultOutput('place', 'png'));
+    res.export = await exportDoc(bridge, {
+      doc: res.document?.name || params.doc,
+      path: target,
+      format: params.export?.format,
+      scale: params.export?.scale,
+      width: params.export?.width,
+      transparent: params.export?.transparent,
+    });
+  }
+  return res;
 }
 
 export async function traceImage(bridge, params = {}) {

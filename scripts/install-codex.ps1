@@ -32,12 +32,12 @@ if (Test-Path -LiteralPath (Join-Path $skillSrc 'SKILL.md')) {
   New-Item -ItemType Directory -Path $skillsRoot -Force | Out-Null
   if (Test-Path -LiteralPath $skillDst) { Remove-Item -LiteralPath $skillDst -Recurse -Force }
   New-Item -ItemType Directory -Path $skillDst -Force | Out-Null
-  Copy-Item -LiteralPath (Join-Path $skillSrc '*') -Destination $skillDst -Recurse -Force
+  Get-ChildItem -LiteralPath $skillSrc -Force | Copy-Item -Destination $skillDst -Recurse -Force
   Write-Host ''
   Write-Host "Installed Codex skill: $skillDst" -ForegroundColor Green
 } else {
   Write-Host ''
-  Write-Host "Skill folder not found (skipped): $skillSrc" -ForegroundColor Yellow
+  Write-Warning "Skill folder not found (skipped): $skillSrc"
 }
 
 Write-Host ''
