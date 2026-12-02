@@ -113,6 +113,7 @@ export async function getStatus(bridge) {
     attached: st.attached,
     processes: st.processes,
     launchedByBridge: st.launchedByBridge,
+    ownedProcesses: st.ownedProcesses,
     ...info,
   };
 }
@@ -242,7 +243,7 @@ export async function closeDocs(bridge, params = {}) {
 }
 
 export async function quit(bridge, params = {}) {
-  return bridge.quit(!!params.force);
+  return bridge.quit(params.force === true);
 }
 
 export async function runJsx(bridge, params = {}) {

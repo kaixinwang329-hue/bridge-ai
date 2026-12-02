@@ -319,8 +319,9 @@ PNG 默认透明背景；需要白底时在 scene 里给 `canvas.background`。
 
 - **COM 启动失败**：Illustrator 刚被强杀时可能返回 `0x8007000E`；worker 会重试（或下次调用自动恢复），无需手工处理
 - **超时**：Node 端默认 180 秒（`AI_BRIDGE_TIMEOUT` 可改）；超时会杀掉并重建 worker，不会卡死 Codex
-- **不抢用户实例**：MCP 会话中，如果 Illustrator 在桥启动前已存在，`ai_quit` 只释放 COM 连接、不退出软件；`force:true` 才退出。CLI 每条命令是独立 worker，无法跨进程记住“是谁启动的”，退出请显式 `ai quit --force`（会先对所有文档 `DONOTSAVECHANGES` 关闭，再退出）。
-- **退出顺序**：先对所有文档 `DONOTSAVECHANGES`，再 `Quit()`；未保存的测试稿不会弹保存框
+- **不抢用户实例**：MCP 会话中，如果 Illustrator 在桥启动前已存在，`ai_quit` 只释放 COM 连接、不退出软件；`force:true` 会先关闭文档并调用 COM `Quit()`。CLI 每条命令是独立 worker，无法跨进程记住“是谁启动的”，退出请显式 `ai quit --force`。
+- **安全强退**：只有桥启动、且经 PID + 启动时间重新核验的残留 Illustrator 实例才会用 `Stop-Process -Force` 结束；不会批量强杀用户自己的 Illustrator 实例。
+- **退出结果**：先对所有文档 `DONOTSAVECHANGES`，再调用 `Quit()`；返回结果用 `quit`/`exited` 表示进程是否实际退出，并列出桥拥有的残留进程数与 Illustrator 总进程数。
 - **文件占用**：置入图片时若文件已在别的文档中打开，桥会自动走复制路径，避免 “Unable to set placed item's file”
 - **ExtendScript 限制**：ES3，无 `JSON` 对象、不能用 `const/let`；桥内置了序列化器，命令参数由 Node 注入
 - **调试**：`AI_BRIDGE_DEBUG=1` 输出 worker 协议日志；`AI_BRIDGE_LOG=path` 写 worker 日志

@@ -11,6 +11,9 @@
     "mcp": "node src/mcp-server.mjs",
     "status": "node src/cli.mjs status",
     "demo": "node src/cli.mjs draw examples/poster.scene.json --out output/demo-poster.png --scale 1",
+    "test:node": "node --test scripts/test-bridge.mjs scripts/test-cli.mjs",
+    "test:worker": "pwsh -NoProfile -File scripts/test-worker-ownership.ps1",
+    "test:offline": "npm run test:node && npm run test:worker",
     "test:mcp": "node scripts/test-mcp.mjs",
     "package": "pwsh -NoProfile -File scripts/package.ps1"
   },

@@ -12,6 +12,15 @@ import readline from 'node:readline';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+const REQUIRED_TOOLS = [
+  'ai_status', 'ai_new_document', 'ai_draw', 'ai_place_image',
+  'ai_trace_image', 'ai_recolor', 'ai_crop', 'ai_export',
+  'ai_open', 'ai_save', 'ai_run_jsx', 'ai_close', 'ai_quit',
+  'ai_voice', 'ai_select', 'ai_modify', 'ai_delete',
+  'ai_duplicate', 'ai_transform', 'ai_layers', 'ai_group',
+  'ai_ungroup', 'ai_effect', 'ai_pathfinder', 'ai_gradient',
+  'ai_mask', 'ai_text_style',
+];
 const child = spawn(process.execPath, [path.join(ROOT, 'src', 'mcp-server.mjs')], {
   cwd: ROOT,
   stdio: ['pipe', 'pipe', 'inherit'],
@@ -63,9 +72,23 @@ try {
   }
 
   const list = await rpc('tools/list', {});
-  console.log('tools:', list.tools.map((t) => t.name).join(', '));
-  if (!list || !Array.isArray(list.tools) || list.tools.length !== 27) {
-    throw new Error(`expected 27 tools, got ${list && list.tools && list.tools.length}`);
+  if (!list || !Array.isArray(list.tools)) {
+    throw new Error('tools/list did not return a tools array');
+  }
+  const names = list.tools.map((t) => t && t.name);
+  console.log('tools:', names.join(', '));
+  if (names.some((name) => typeof name !== 'string' || !name.trim())) {
+    throw new Error('every tool must have a non-empty name');
+  }
+  if (new Set(names).size !== names.length) {
+    throw new Error(`tool names must be unique; got ${names.join(', ')}`);
+  }
+  if (names.some((name) => !name.startsWith('ai_'))) {
+    throw new Error(`every tool name must start with ai_; got ${names.join(', ')}`);
+  }
+  const missing = REQUIRED_TOOLS.filter((name) => !names.includes(name));
+  if (missing.length) {
+    throw new Error(`missing required tools: ${missing.join(', ')}`);
   }
 
   const status = textOf(await tool('ai_status', {}));

@@ -9,6 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Bridge } from './bridge.mjs';
 import * as ops from './ops.mjs';
 import { voiceCommand } from './voice.mjs';
@@ -59,7 +60,7 @@ Environment:
   AI_BRIDGE_TIMEOUT=  request timeout ms (default 180000)
 `;
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -78,6 +79,17 @@ function parseArgs(argv) {
     }
   }
   return out;
+}
+
+export function boolArg(value, name) {
+  if (value === undefined) return undefined;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
+  }
+  throw new Error(`--${name} expects true or false, got "${value}"`);
 }
 
 function listArg(v) {
@@ -132,8 +144,8 @@ async function main() {
           doc: args.doc,
           out: args.out,
           scale: num(args.scale),
-          transparent: !!args.transparent,
-          inline: !!args.inline,
+          transparent: boolArg(args.transparent, 'transparent') ?? false,
+          inline: boolArg(args.inline, 'inline') ?? false,
         });
         break;
       }
@@ -160,8 +172,8 @@ async function main() {
           pathFidelity: num(args.pathFidelity),
           cornerFidelity: num(args.cornerFidelity),
           noiseFidelity: num(args.noiseFidelity),
-          ignoreWhite: args.ignoreWhite === undefined ? undefined : !!args.ignoreWhite,
-          expand: args.expand === undefined ? undefined : !!args.expand,
+          ignoreWhite: boolArg(args.ignoreWhite, 'ignoreWhite'),
+          expand: boolArg(args.expand, 'expand'),
           x: num(args.x), y: num(args.y),
           width: num(args.width), height: num(args.height),
           out: args.out, scale: num(args.scale),
@@ -175,7 +187,7 @@ async function main() {
           preserveTolerance: num(args.preserveTolerance),
           target: args.target,
           mode: args.mode,
-          stroke: !!args.stroke,
+          stroke: boolArg(args.stroke, 'stroke') ?? false,
         });
         break;
       case 'crop':
@@ -195,7 +207,7 @@ async function main() {
           width: num(args.width),
           height: num(args.height),
           quality: num(args.quality),
-          transparent: !!args.transparent,
+          transparent: boolArg(args.transparent, 'transparent') ?? false,
         });
         break;
       case 'open':
@@ -209,25 +221,26 @@ async function main() {
         break;
       case 'close':
         result = await ops.closeDocs(bridge, {
-          doc: args.doc, all: !!args.all,
-          save: args.save === undefined ? undefined : !!args.save,
+          doc: args.doc, all: boolArg(args.all, 'all') ?? false,
+          save: boolArg(args.save, 'save'),
           saveOpt: args.saveOpt,
         });
         break;
       case 'quit':
-        result = await ops.quit(bridge, { force: !!args.force });
+        result = await ops.quit(bridge, { force: boolArg(args.force, 'force') ?? false });
         break;
       case 'select':
         result = await ops.selectItem(bridge, {
-          doc: args.doc, name: args.name, names: listArg(args.names), index: num(args.index), typename: args.typename, deselect: !!args.deselect,
+          doc: args.doc, name: args.name, names: listArg(args.names), index: num(args.index), typename: args.typename,
+          deselect: boolArg(args.deselect, 'deselect') ?? false,
         });
         break;
       case 'modify':
         result = await ops.modifyItem(bridge, {
           doc: args.doc, name: args.name, index: num(args.index),
           newName: args.newName,
-          visible: args.visible === undefined ? undefined : !!args.visible,
-          locked: args.locked === undefined ? undefined : !!args.locked,
+          visible: boolArg(args.visible, 'visible'),
+          locked: boolArg(args.locked, 'locked'),
           fillColor: args.fillColor || args.fill, strokeColor: args.strokeColor || args.stroke, strokeWeight: num(args.strokeWeight),
           opacity: num(args.opacity), blendMode: args.blendMode,
           x: num(args.x), y: num(args.y), width: num(args.width), height: num(args.height),
@@ -252,7 +265,12 @@ async function main() {
         });
         break;
       case 'layers':
-        result = await ops.layersInfo(bridge, { doc: args.doc, name: args.name, newName: args.newName, visible: args.visible === undefined ? undefined : !!args.visible, locked: args.locked === undefined ? undefined : !!args.locked, mode: args.mode });
+        result = await ops.layersInfo(bridge, {
+          doc: args.doc, name: args.name, newName: args.newName,
+          visible: boolArg(args.visible, 'visible'),
+          locked: boolArg(args.locked, 'locked'),
+          mode: args.mode,
+        });
         break;
       case 'group':
         result = await ops.groupItems(bridge, {
@@ -309,13 +327,13 @@ async function main() {
           baseUrl: args.baseUrl,
           model: args.model,
           language: args.language,
-          execute: args.execute === undefined ? undefined : args.execute !== 'false' && args.execute !== false,
+          execute: boolArg(args.execute, 'execute'),
           out: args.out,
           doc: args.doc,
           width: num(args.width),
           height: num(args.height),
           scale: num(args.scale),
-          transparent: args.transparent === undefined ? undefined : !!args.transparent,
+          transparent: boolArg(args.transparent, 'transparent'),
           timeoutMs: num(args.timeoutMs),
           asrTimeoutMs: num(args.asrTimeoutMs),
         });
@@ -338,4 +356,4 @@ async function main() {
   }
 }
 
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

@@ -34,7 +34,7 @@ if (Test-Path -LiteralPath (Join-Path $skillSrc 'SKILL.md')) {
   New-Item -ItemType Directory -Path $skillDst -Force | Out-Null
   Get-ChildItem -LiteralPath $skillSrc -Force | Copy-Item -Destination $skillDst -Recurse -Force
 } else {
-  throw "Missing skill source: $skillSrc\SKILL.md"
+  Write-Warning "Missing skill source: $skillSrc\SKILL.md (skipped)"
 }
 
 # Keep an empty output directory in the package, but never ship test artifacts.

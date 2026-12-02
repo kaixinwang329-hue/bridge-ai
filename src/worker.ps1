@@ -1,5 +1,6 @@
 param(
-  [string]$LogPath = ""
+  [string]$LogPath = "",
+  [switch]$NoRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +11,7 @@ $ProgressPreference = 'SilentlyContinue'
 $script:App = $null
 $script:Launched = $false
 $script:PrevUIL = $null
+$script:OwnedProcesses = @{}
 
 function Write-Log([string]$Message) {
   if ($LogPath) {
@@ -37,8 +39,111 @@ function Send-Json($Object) {
   [Console]::Out.Flush()
 }
 
+function Convert-AiBoolean {
+  param(
+    [object]$Value,
+    [string]$Name,
+    [bool]$DefaultValue = $false
+  )
+  if ($null -eq $Value) { return $DefaultValue }
+  if ($Value -is [bool]) { return [bool]$Value }
+  $text = ([string]$Value).Trim().ToLowerInvariant()
+  if ($text -eq 'true') { return $true }
+  if ($text -eq 'false') { return $false }
+  throw "$Name must be true or false"
+}
+
+function Get-AiRequestBoolean {
+  param(
+    [object]$Params,
+    [string]$Name,
+    [bool]$DefaultValue = $false
+  )
+  $value = $null
+  if ($null -ne $Params) {
+    $property = $Params.PSObject.Properties[$Name]
+    if ($null -ne $property) { $value = $property.Value }
+  }
+  return Convert-AiBoolean $value $Name $DefaultValue
+}
+
 function Get-AiProcesses {
   @(Get-Process -Name Illustrator -ErrorAction SilentlyContinue)
+}
+
+function Get-AiProcessIdentity {
+  param([object]$Process)
+  if ($null -eq $Process) { return $null }
+  try {
+    return [pscustomobject]@{
+      Id = [int]$Process.Id
+      StartTimeUtcTicks = [long]$Process.StartTime.ToUniversalTime().Ticks
+    }
+  } catch {
+    return $null
+  }
+}
+
+function Add-AiOwnedProcess {
+  param([object]$Process)
+  $identity = Get-AiProcessIdentity $Process
+  if ($null -eq $identity) { return }
+  $script:OwnedProcesses[[string]$identity.Id] = $identity
+}
+
+function Register-NewAiProcesses {
+  param([int[]]$ExistingIds)
+  if ($null -eq $ExistingIds) { $ExistingIds = @() }
+  foreach ($process in Get-AiProcesses) {
+    if ($ExistingIds -notcontains [int]$process.Id) {
+      Add-AiOwnedProcess $process
+    }
+  }
+}
+
+function Get-AiOwnedProcesses {
+  $owned = @()
+  foreach ($key in @($script:OwnedProcesses.Keys)) {
+    $identity = $script:OwnedProcesses[$key]
+    $process = Get-Process -Id $identity.Id -ErrorAction SilentlyContinue
+    $current = Get-AiProcessIdentity $process
+    if ($null -eq $current -or $current.StartTimeUtcTicks -ne $identity.StartTimeUtcTicks) {
+      $script:OwnedProcesses.Remove($key)
+      continue
+    }
+    $owned += $process
+  }
+  return $owned
+}
+
+function Stop-AiOwnedProcesses {
+  $stopped = 0
+  foreach ($process in @(Get-AiOwnedProcesses)) {
+    $expected = Get-AiProcessIdentity $process
+    if ($null -eq $expected) { continue }
+
+    # Re-read immediately before killing so a reused PID is never targeted.
+    $currentProcess = Get-Process -Id $expected.Id -ErrorAction SilentlyContinue
+    $current = Get-AiProcessIdentity $currentProcess
+    if ($null -eq $current -or $current.StartTimeUtcTicks -ne $expected.StartTimeUtcTicks) {
+      $script:OwnedProcesses.Remove([string]$expected.Id)
+      continue
+    }
+
+    try {
+      Stop-Process -Id $current.Id -Force -ErrorAction Stop
+      $stopped++
+      Write-Log "force-stopped owned Illustrator pid=$($current.Id)"
+    } catch {
+      Write-Err "failed to stop owned Illustrator pid=$($current.Id): $($_.Exception.Message)"
+    }
+  }
+  return $stopped
+}
+
+function Clear-AiProcessOwnership {
+  $script:OwnedProcesses.Clear()
+  $script:Launched = $false
 }
 
 function Add-Win32 {
@@ -54,7 +159,7 @@ function Hide-AiWindow {
   try {
     Add-Win32
     for ($i = 0; $i -lt 30; $i++) {
-      $p = Get-AiProcesses | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+      $p = @(Get-AiOwnedProcesses) | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
       if ($p) {
         [AiBridge.Win32]::ShowWindow($p.MainWindowHandle, 6) | Out-Null
         Write-Log "minimized window pid=$($p.Id)"
@@ -70,9 +175,9 @@ function Hide-AiWindow {
 function Ensure-App {
   if ($script:App) { return }
 
-  $existing = @(Get-AiProcesses).Count
-  $script:Launched = ($existing -eq 0)
-  Write-Log "ensure: existing=$existing launched=$($script:Launched)"
+  $existingIds = @(Get-AiProcesses | ForEach-Object { [int]$_.Id })
+  $script:Launched = ($existingIds.Count -eq 0)
+  Write-Log "ensure: existing=$($existingIds.Count) launched=$($script:Launched)"
 
   $lastError = $null
   for ($i = 1; $i -le 3; $i++) {
@@ -89,6 +194,16 @@ function Ensure-App {
   if (-not $script:App) {
     throw "Cannot start Adobe Illustrator 2022 via COM: $($lastError.Message)"
   }
+
+  Register-NewAiProcesses $existingIds
+  if ($script:Launched -and @(Get-AiOwnedProcesses).Count -eq 0) {
+    for ($i = 0; $i -lt 10; $i++) {
+      Start-Sleep -Milliseconds 250
+      Register-NewAiProcesses $existingIds
+      if (@(Get-AiOwnedProcesses).Count -gt 0) { break }
+    }
+  }
+  Write-Log "ensure: owned=$(@(Get-AiOwnedProcesses).Count)"
 
   try {
     try {
@@ -126,37 +241,77 @@ for (var i = app.documents.length - 1; i >= 0; i--) {
 }
 
 function Quit-App([bool]$Force) {
+  $launchedByBridge = [bool]$script:Launched
   if (-not $script:App -and $Force -and @(Get-AiProcesses).Count -gt 0) {
     try { $script:App = New-Object -ComObject Illustrator.Application } catch {}
   }
   if (-not $script:App) {
-    return @{ quit = $false; reason = "not attached" }
+    $result = @{
+      quit = $false
+      reason = "not attached"
+      ownedProcesses = @(Get-AiOwnedProcesses).Count
+      processes = @(Get-AiProcesses).Count
+    }
+    Clear-AiProcessOwnership
+    return $result
   }
-  $shouldQuit = $script:Launched -or $Force
+  $shouldQuit = $launchedByBridge -or $Force
   Restore-UIL
   if (-not $shouldQuit) {
     try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($script:App) | Out-Null } catch {}
     $script:App = $null
+    Clear-AiProcessOwnership
     return @{ quit = $false; reason = "Illustrator was already running; left it open (pass force=true to quit)" }
   }
 
   Close-AllDocuments | Out-Null
-  try { $script:App.Quit() } catch { Write-Err "Quit() failed: $($_.Exception.Message)" }
+  $quitError = $null
+  try {
+    $script:App.Quit()
+  } catch {
+    $quitError = $_.Exception.Message
+    Write-Err "Quit() failed: $quitError"
+  }
   Start-Sleep -Seconds 2
-  for ($i = 0; $i -lt 15; $i++) {
-    if (@(Get-AiProcesses).Count -eq 0) { break }
+
+  $remainingOwned = @(Get-AiOwnedProcesses).Count
+  for ($i = 0; $i -lt 15 -and $remainingOwned -gt 0; $i++) {
     Start-Sleep -Seconds 1
+    $remainingOwned = @(Get-AiOwnedProcesses).Count
   }
-  $remaining = @(Get-AiProcesses).Count
-  if ($remaining -gt 0) {
-    try {
-      Get-AiProcesses | Stop-Process -Force -ErrorAction SilentlyContinue
-      Write-Log "force killed $remaining Illustrator process(es)"
-    } catch {}
+
+  $forceStopped = 0
+  if ($remainingOwned -gt 0) {
+    $forceStopped = Stop-AiOwnedProcesses
+    Start-Sleep -Seconds 1
+    $remainingOwned = @(Get-AiOwnedProcesses).Count
   }
+
   try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($script:App) | Out-Null } catch {}
   $script:App = $null
-  return @{ quit = $true; forced = ($remaining -gt 0); launched = $script:Launched }
+  $remainingProcesses = @(Get-AiProcesses).Count
+  $exited = ($remainingProcesses -eq 0)
+  $result = @{
+    quit = $exited
+    exited = $exited
+    forced = ($forceStopped -gt 0)
+    forceStoppedOwned = $forceStopped
+    remainingOwnedProcesses = $remainingOwned
+    remainingProcesses = $remainingProcesses
+    launchedByBridge = $launchedByBridge
+  }
+  if ($null -ne $quitError) { $result.quitError = $quitError }
+  if (-not $exited) {
+    if ($remainingOwned -gt 0) {
+      $result.reason = "Illustrator is still running; $remainingOwned bridge-owned process(es) could not be stopped"
+    } elseif (-not $launchedByBridge) {
+      $result.reason = "Illustrator did not exit after Quit(); it was left running because this worker did not start it"
+    } else {
+      $result.reason = "Illustrator did not exit after Quit()"
+    }
+  }
+  Clear-AiProcessOwnership
+  return $result
 }
 
 function Handle-Request($Req) {
@@ -169,6 +324,7 @@ function Handle-Request($Req) {
       }
       'status' {
         $count = @(Get-AiProcesses).Count
+        $ownedCount = @(Get-AiOwnedProcesses).Count
         $attached = [bool]$script:App
         if (-not $attached -and $count -gt 0) {
           try {
@@ -181,7 +337,7 @@ function Handle-Request($Req) {
           }
         }
         Send-Json @{ id = $id; ok = $true; result = @{
-          running = ($count -gt 0); attached = $attached; processes = $count;
+          running = ($count -gt 0); attached = $attached; processes = $count; ownedProcesses = $ownedCount;
           launchedByBridge = $script:Launched; pwsh = $PSVersionTable.PSVersion.ToString()
         } }
         return
@@ -190,7 +346,8 @@ function Handle-Request($Req) {
         Ensure-App
         Send-Json @{ id = $id; ok = $true; result = @{
           launched = $script:Launched; attached = $true;
-          processes = @(Get-AiProcesses).Count
+          processes = @(Get-AiProcesses).Count;
+          ownedProcesses = @(Get-AiOwnedProcesses).Count
         } }
         return
       }
@@ -204,8 +361,7 @@ function Handle-Request($Req) {
         return
       }
       'quit' {
-        $force = $false
-        try { $force = [bool]$Req.params.force } catch {}
+        $force = Get-AiRequestBoolean $Req.params 'force' $false
         $r = Quit-App $force
         Send-Json @{ id = $id; ok = $true; result = $r }
         return
@@ -228,23 +384,25 @@ function Handle-Request($Req) {
   }
 }
 
-Write-Log "worker started pid=$PID"
-while ($true) {
-  $line = [Console]::In.ReadLine()
-  if ($null -eq $line) { break }
-  if ($line.Trim().Length -eq 0) { continue }
-  $req = $null
-  try {
-    $req = $line | ConvertFrom-Json
-  } catch {
-    Send-Json @{ id = $null; ok = $false; error = "bad json request: $($_.Exception.Message)" }
-    continue
+if (-not $NoRun) {
+  Write-Log "worker started pid=$PID"
+  while ($true) {
+    $line = [Console]::In.ReadLine()
+    if ($null -eq $line) { break }
+    if ($line.Trim().Length -eq 0) { continue }
+    $req = $null
+    try {
+      $req = $line | ConvertFrom-Json
+    } catch {
+      Send-Json @{ id = $null; ok = $false; error = "bad json request: $($_.Exception.Message)" }
+      continue
+    }
+    Handle-Request $req
   }
-  Handle-Request $req
-}
 
-if ($script:App) {
-  try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($script:App) | Out-Null } catch {}
-  $script:App = $null
+  if ($script:App) {
+    try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($script:App) | Out-Null } catch {}
+    $script:App = $null
+  }
+  Write-Log "worker exiting"
 }
-Write-Log "worker exiting"
